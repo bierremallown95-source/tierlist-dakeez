@@ -39,7 +39,17 @@ const ALB=[["ONEIRA",2024,["État Second","J'voulais juste","Showtime","Champagn
 ["BRUTAL",2025,["Incendie","Le mal est fait...","Rockstar","Superstar","Brutal","Encore","C'est pas ma faute","Anormal","Love & Affection"]],
 ["BACKSTAGE",2026,["Je ne regrette rien","Kalisha","Adrénaline","Rendez-vous","Rihanna","J'oublierai","Un peu de moi","Au bon endroit","Shine","Mauvaise nouvelle"]]];
 const EXTRA=["Chagrin de Plus","Superstar","Amour & Sacrifice Part.II","Un Goût de Risque","Ma Belle","Talons, Pt. 2","Mène La Danse","Fatale","Prouve-moi","Nirvana","Pour La Life","Aléatoire","Prends sur moi","T'en veux encore ?","C'est comment"];
-const SONGS=[...new Set(ALB.flatMap(a=>a[2]).concat(EXTRA))];
+const SONGS=[],seen={};
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\(feat[^)]*\)/g,"").replace(/[^a-z0-9]/g,"");
+function item(n){const k=norm(n);if(!k||seen[k])return;seen[k]=1;SONGS.push(n)}
+ALB.flatMap(a=>a[2]).concat(EXTRA).forEach(item);
+function jsonp(url){return new Promise((ok,ko)=>{const n="cb"+Math.random().toString(36).slice(2),s=document.createElement("script");const end=()=>{clearTimeout(t);s.remove();delete window[n]};const t=setTimeout(()=>{end();ko()},8000);window[n]=d=>{end();ok(d)};s.onerror=()=>{end();ko()};s.src=url+(url.includes("?")?"&":"?")+"output=jsonp&callback="+n;document.body.append(s)})}
+async function loadSongs(){const api="https://api.deezer.com/";
+  const get=async u=>{try{((await jsonp(u)).data||[]).forEach(t=>item(t.title))}catch(e){}};
+  try{const d=await jsonp(api+"artist/53565962/albums?limit=100");
+    for(const al of d.data||[]){await get(api+"album/"+al.id+"/tracks?limit=50");await new Promise(r=>setTimeout(r,120))}}catch(e){}
+  await get(api+"artist/53565962/top?limit=100");
+  if(!$("list").hidden)draw();}
 const $=id=>document.getElementById(id),msg=t=>$("msg").textContent=t;
 let db,uid,photo=null,mine={};
 $("photo").onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const c=document.createElement("canvas");c.width=c.height=64;const m=Math.min(i.width,i.height);c.getContext("2d").drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,64,64);photo=c.toDataURL("image/jpeg",.8);URL.revokeObjectURL(i.src);$("ph").textContent="Photo ajoutée ✓"};i.src=URL.createObjectURL(f)};
@@ -56,6 +66,7 @@ $("go").onclick=async()=>{const pseudo=$("pseudo").value.trim();if(!pseudo)retur
 (async()=>{if(!(window.SB&&SB.url.startsWith("http")))return msg("Site pas encore relié à Supabase");
   db=supabase.createClient(SB.url,SB.key);const {data}=await db.auth.getSession();
   if(data.session){uid=data.session.user.id;const r=await db.from("players").select("*").eq("user_id",uid);if(r.data&&r.data.length)enter()}})();
+loadSongs();
 </script>
 </body>
 </html>
