@@ -72,6 +72,8 @@ section{animation:rise .6s both;box-shadow:0 8px 0 #000b}
 .sugg .av{width:18px;height:18px;font-size:9px}
 .sugg .tally{flex-wrap:nowrap}
 .tally em{flex:1;font-style:normal;font-weight:900;text-align:center;padding:5px 0;border-radius:6px;background:#04085a22}
+#end{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px}
+#end button{flex:1;padding:13px;border-radius:12px;background:#2f55ff;box-shadow:0 5px 0 #000b}
 </style>
 </head>
 <body>
@@ -83,7 +85,7 @@ section{animation:rise .6s both;box-shadow:0 8px 0 #000b}
 </div></header>
 <main>
 <nav><button data-v="tier">Tierlist</button><button data-v="alb">Albums</button></nav>
-<div id="tier"><div id="filters"></div><div id="tiers"></div><p class="lab">À CLASSER</p><div id="pool"></div></div>
+<div id="tier"><div id="filters"></div><div id="tiers"></div><div id="end"><button id="close">Clôturer la tierlist</button><button id="share" hidden>Partager le PDF</button><button id="dl" hidden>Télécharger le PDF</button></div><p class="lab">À CLASSER</p><div id="pool"></div></div>
 <div id="alb" hidden></div>
 </main>
 <div id="bar"><p id="now" aria-live="polite">Touche un titre pour l'écouter</p><div id="choices" hidden></div></div>
@@ -127,7 +129,31 @@ function play(n){
 audio.onplaying=()=>document.body.classList.add("playing");
 audio.onpause=audio.onended=()=>document.body.classList.remove("playing");
 function el(tag,cls,text){const e=document.createElement(tag);e.className=cls||"";if(text!==undefined)e.textContent=text;return e}
-function place(r){if(!sel)return;if(r){pos[sel]=r;manual[sel]=1}else{delete pos[sel];delete manual[sel]}try{localStorage.setItem("dakeez-manual",JSON.stringify(manual))}catch(e){}last=sel;sel=null;try{localStorage.setItem("dakeez-v4",JSON.stringify(pos))}catch(e){}draw()}
+let closed=false;
+try{closed=localStorage.getItem("dakeez-closed")==="1"}catch(e){}
+function makePdf(){
+  const W=1240,c=document.createElement("canvas"),x=c.getContext("2d"),F="700 28px system-ui,sans-serif";x.font=F;
+  const rows=R.map(([r,col])=>{const chips=[];let cx=200,cy=24;ITEMS.filter(i=>pos[i]===r).forEach(n=>{const w=Math.min(x.measureText(n).width+40,W-240);if(cx+w>W-40){cx=200;cy+=70}chips.push([n,cx,cy,w]);cx+=w+14});return{r,col,chips,h:cy+80}});
+  c.width=W;c.height=rows.reduce((s,o)=>s+o.h+16,200);
+  x.fillStyle="#04085a";x.fillRect(0,0,c.width,c.height);x.textBaseline="middle";x.fillStyle="#fff";
+  x.font="900 72px system-ui,sans-serif";x.fillText("DAKEEZ",40,80);x.font=F;x.fillText("Tierlist finale · "+new Date().toLocaleDateString("fr-FR"),40,145);
+  let y=190;rows.forEach(o=>{x.fillStyle="#02030f";x.fillRect(30,y,W-60,o.h);x.fillStyle=o.col;x.fillRect(30,y,140,o.h);
+    x.fillStyle="#fff";x.textAlign="center";x.font="900 54px system-ui,sans-serif";x.fillText(o.r,100,y+o.h/2);x.textAlign="left";x.font=F;
+    o.chips.forEach(([n,cx,cy,w])=>{x.fillStyle="#1a2a9a";x.fillRect(cx,y+cy,w,56);x.fillStyle="#fff";x.fillText(n,cx+20,y+cy+29,w-30)});y+=o.h+16});
+  const img=atob(c.toDataURL("image/jpeg",.92).split(",")[1]),pw=595,ph=Math.round(595*c.height/W),draw="q "+pw+" 0 0 "+ph+" 0 0 cm /I Do Q";
+  const objs=["<</Type/Catalog/Pages 2 0 R>>","<</Type/Pages/Kids[3 0 R]/Count 1>>","<</Type/Page/Parent 2 0 R/MediaBox[0 0 "+pw+" "+ph+"]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>",
+    "<</Type/XObject/Subtype/Image/Width "+W+"/Height "+c.height+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+img.length+">>stream\n"+img+"\nendstream","<</Length "+draw.length+">>stream\n"+draw+"\nendstream"];
+  let pdf="%PDF-1.4\n";const off=objs.map((o,i)=>{const a=pdf.length;pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n";return a});
+  const xr=pdf.length;pdf+="xref\n0 6\n0000000000 65535 f \n"+off.map(a=>String(a).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF";
+  return new File([Uint8Array.from(pdf,ch=>ch.charCodeAt(0))],"tierlist-dakeez.pdf",{type:"application/pdf"});
+}
+function download(){const a=document.createElement("a");a.href=URL.createObjectURL(makePdf());a.download="tierlist-dakeez.pdf";document.body.append(a);a.click();a.remove()}
+$("dl").onclick=download;
+$("share").onclick=()=>{const f=makePdf();if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:"Tierlist DAKEEZ"}).catch(()=>{});else download()};
+let sure=false;
+$("close").onclick=()=>{if(!closed&&!sure){sure=true;$("close").textContent="Toucher encore pour clôturer";setTimeout(()=>{sure=false;draw()},3000);return}
+  sure=false;closed=!closed;sel=null;try{localStorage.setItem("dakeez-closed",closed?"1":"0")}catch(e){}draw()};
+function place(r){if(!sel||closed)return;if(r){pos[sel]=r;manual[sel]=1}else{delete pos[sel];delete manual[sel]}try{localStorage.setItem("dakeez-manual",JSON.stringify(manual))}catch(e){}last=sel;sel=null;try{localStorage.setItem("dakeez-v4",JSON.stringify(pos))}catch(e){}draw()}
 function chip(n){const b=el("button","c"+(sel===n?" on":"")+(last===n?" land":""),n);b.onclick=()=>{sel=sel===n?null:n;play(n);draw()};return b}
 let drawn=false;
 let players={},votes=[],manual={},db=null;
@@ -135,7 +161,7 @@ try{manual=JSON.parse(localStorage.getItem("dakeez-manual"))||{}}catch(e){}
 function av(p){if(p.avatar){const i=el("img","av");i.src=p.avatar;i.alt=p.pseudo;return i}return el("span","av",p.pseudo[0].toUpperCase())}
 const who=n=>votes.filter(v=>v.song===n&&players[v.user_id]);
 function drawPlayers(){
-  if(!sel||!db||view!=="tier")return;
+  if(closed||!sel||!db||view!=="tier")return;
   const chipEl=document.querySelector("#tier .c.on");if(!chipEl)return;
   const list=who(sel),box=el("div","sugg");box.append(el("b","",list.length?"Suggestions · "+list.length+" vote"+(list.length>1?"s":""):"Aucune suggestion"));
   const tally=el("div","tally");R.forEach(([r])=>tally.append(el("em","",r+" : "+list.filter(x=>x.rank===r).length)));box.append(tally);
@@ -159,7 +185,8 @@ function draw(){
   last=null;
   document.querySelectorAll(".tr").forEach((r,i)=>{r.style.animation=drawn?"none":"";r.style.animationDelay=i*.09+"s"});drawn=true;
   drawPlayers();
-  $("choices").hidden=!sel||view!=="tier";
+  $("choices").hidden=closed||!sel||view!=="tier";
+  $("close").textContent=closed?"Rouvrir la tierlist":"Clôturer la tierlist";$("share").hidden=$("dl").hidden=!closed;
   $("choices").replaceChildren(...R.map(r=>r[0]).concat("✕").map(r=>{const b=el("button","",r);b.onclick=()=>place(r==="✕"?null:r);return b}));
 }
 ALB.forEach(([name,year,tracks])=>{const s=el("section");s.append(el("h2","",name),el("p","",year+" · "+tracks.length+" titres"));tracks.forEach((t,i)=>{const b=el("button");b.append(el("span","",i+1),t);b.onclick=()=>{document.querySelectorAll("section button").forEach(x=>x.classList.remove("on"));b.classList.add("on");play(t)};s.append(b)});$("alb").append(s)});
