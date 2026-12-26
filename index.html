@@ -70,6 +70,8 @@ section{animation:rise .6s both;box-shadow:0 8px 0 #000b}
 .sugg strong{width:20px;font-size:14px}
 .sugg span:not(.av){display:flex;align-items:center;gap:4px;background:#04085a;color:#e6ebff;border-radius:99px;padding:2px 8px 2px 2px}
 .sugg .av{width:18px;height:18px;font-size:9px}
+.sugg .tally{flex-wrap:nowrap}
+.tally em{flex:1;font-style:normal;font-weight:900;text-align:center;padding:5px 0;border-radius:6px;background:#04085a22}
 </style>
 </head>
 <body>
@@ -135,7 +137,8 @@ const who=n=>votes.filter(v=>v.song===n&&players[v.user_id]);
 function drawPlayers(){
   if(!sel||!db||view!=="tier")return;
   const chipEl=document.querySelector("#tier .c.on");if(!chipEl)return;
-  const list=who(sel),box=el("div","sugg");box.append(el("b","",list.length?"Suggestions":"Aucune suggestion"));
+  const list=who(sel),box=el("div","sugg");box.append(el("b","",list.length?"Suggestions · "+list.length+" vote"+(list.length>1?"s":""):"Aucune suggestion"));
+  const tally=el("div","tally");R.forEach(([r])=>tally.append(el("em","",r+" : "+list.filter(x=>x.rank===r).length)));box.append(tally);
   R.forEach(([r])=>{const v=list.filter(x=>x.rank===r);if(!v.length)return;const row=el("div");row.append(el("strong","",r));v.forEach(x=>{const pl=players[x.user_id],s=el("span");s.append(av(pl),pl.pseudo);row.append(s)});box.append(row)});
   chipEl.after(box);
 }
