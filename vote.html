@@ -54,7 +54,7 @@ const $=id=>document.getElementById(id),msg=t=>$("msg").textContent=t;
 let db,uid,photo=null,mine={};
 $("photo").onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{const c=document.createElement("canvas");c.width=c.height=64;const m=Math.min(i.width,i.height);c.getContext("2d").drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,64,64);photo=c.toDataURL("image/jpeg",.8);URL.revokeObjectURL(i.src);$("ph").textContent="Photo ajoutée ✓"};i.src=URL.createObjectURL(f)};
 function draw(){$("list").replaceChildren(...SONGS.map(s=>{const card=document.createElement("div"),t=document.createElement("p"),row=document.createElement("div");card.className="song";t.textContent=s;
-  ["S","A","B","C","D"].forEach(r=>{const b=document.createElement("button");b.textContent=r;b.className=mine[s]===r?"on":"";b.onclick=()=>vote(s,r);row.append(b)});card.append(t,row);return card}))}
+  ["S+","S","A","B","C","D"].forEach(r=>{const b=document.createElement("button");b.textContent=r;b.className=mine[s]===r?"on":"";b.onclick=()=>vote(s,r);row.append(b)});card.append(t,row);return card}))}
 async function vote(song,rank){const {error}=await db.from("votes").upsert({user_id:uid,song,rank});
   if(error)return msg("Erreur : "+error.message);mine[song]=rank;msg(song+" : "+rank+" ✓");draw()}
 async function enter(){$("join").hidden=true;$("list").hidden=false;msg("Touche une lettre sous chaque son");

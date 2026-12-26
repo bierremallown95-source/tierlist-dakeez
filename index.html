@@ -100,7 +100,7 @@ function item(n,g){const k=norm(n);if(!k||seen[k])return;seen[k]=1;ITEMS.push(n)
 ALB.forEach(a=>a[2].forEach(t=>item(t,a[0])));
 EXTRA.forEach(t=>item(t,"Autres"));
 let filter="Tout",last=null;
-const R=[["S","#2f55ff"],["A","#2440d0"],["B","#1a30a0"],["C","#122272"],["D","#0b154a"]];
+const R=[["S+","#6f86ff"],["S","#2f55ff"],["A","#2440d0"],["B","#1a30a0"],["C","#122272"],["D","#0b154a"]];
 const $=id=>document.getElementById(id),audio=new Audio(),cache={};
 let pos={},sel=null,cur=null,view="tier";
 try{pos=JSON.parse(localStorage.getItem("dakeez-v4"))||{}}catch(e){}
