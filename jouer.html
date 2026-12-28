@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blind Test · jouer</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:400 16px/1.45 Inter,system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 20% 0,#5b1470,#1a0833 55%,#06040f) fixed #06040f;min-height:100vh;padding:calc(20px + env(safe-area-inset-top)) 14px 40px;text-align:center}
+main{max-width:620px;margin:auto}
+h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:1px}
+h1{font-size:44px;text-shadow:0 0 24px #ff3fb4}
+h2{font-size:28px;margin:14px 0 8px}
+[hidden]{display:none!important}
+button,input,textarea,.file{font:inherit;color:#fff}
+input[type=text],textarea,.file,button{display:block;width:100%;margin:10px 0;padding:14px;border-radius:14px;border:1px solid #ffffff38;background:#ffffff14;text-align:center;font-size:16px}
+textarea{text-align:left;height:220px;font-size:14px}
+button{background:linear-gradient(90deg,#ff3fb4,#8b3dff);border:0;font-weight:700;cursor:pointer}
+button:disabled{opacity:.4}
+button.sec{background:#ffffff1c}
+.row{display:flex;align-items:center;gap:12px;background:#ffffff12;border-radius:14px;padding:10px 12px;margin:8px 0;text-align:left}
+.row img,.row i{width:40px;height:40px;border-radius:50%;background:#8b3dff;flex:none}
+.row b{margin-left:auto;font-family:Anton,Impact,sans-serif;font-size:22px;font-weight:400;color:#63f2ff}
+.row small{display:block;color:#cbb8ee}
+#disc{width:210px;height:210px;margin:14px auto;border-radius:50%;background:repeating-radial-gradient(#151020 0 3px,#261a3d 4px 5px);display:flex;align-items:center;justify-content:center;box-shadow:0 0 40px #8b3dffaa}
+#disc span{width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#ff3fb4,#63f2ff) center/cover;display:flex;align-items:center;justify-content:center;font:44px Anton,Impact,sans-serif}
+#disc.spin{animation:s 1.8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+#code{font:64px Anton,Impact,sans-serif;color:#63f2ff;letter-spacing:6px}
+</style>
+</head>
+<body><main>
+<h1>BLIND TEST</h1>
+<p id="msg" aria-live="polite">Entre le code et ton pseudo</p>
+<section id="join">
+<input type="text" id="g" maxlength="8" placeholder="Code de la partie" aria-label="Code de la partie" autocapitalize="characters">
+<input type="text" id="pseudo" maxlength="20" placeholder="Ton pseudo" aria-label="Ton pseudo">
+<label class="file"><span id="ph">Ajouter ta photo</span><input type="file" id="photo" accept="image/*" hidden></label>
+<button id="go">Je joue</button>
+</section>
+<section id="game" hidden>
+<h2 id="head">En attente du premier son…</h2>
+<form id="form">
+<input type="text" id="artist" maxlength="80" placeholder="Artiste" aria-label="Artiste" autocomplete="off">
+<input type="text" id="title" maxlength="80" placeholder="Titre" aria-label="Titre" autocomplete="off">
+<button id="send" disabled>Envoyer</button>
+</form>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id),msg=t=>$("msg").textContent=t;
+const db=supabase.createClient(SB.url,SB.key);
+async function login(){let {data}=await db.auth.getSession();if(data.session)return data.session.user.id;
+  const r=await db.auth.signInAnonymously();if(r.error){msg("Erreur : "+r.error.message);throw r.error}return r.data.user.id}
+function row(p,sub,val){const d=document.createElement("div");d.className="row";
+  const a=document.createElement(p.avatar?"img":"i");if(p.avatar)a.src=p.avatar;
+  const n=document.createElement("div");n.textContent=p.pseudo;if(sub){const s=document.createElement("small");s.textContent=sub;n.append(s)}
+  const b=document.createElement("b");b.textContent=val??"";d.append(a,n,b);return d}
+let code,uid,round=0,open=false,photo=null;
+$("g").value=(new URLSearchParams(location.search).get("g")||"").toUpperCase();
+$("pseudo").value=localStorage.getItem("bt_pseudo")||"";
+$("photo").onchange=e=>{const f=e.target.files[0];if(!f)return;const m=new Image();m.onload=()=>{const c=document.createElement("canvas");c.width=c.height=64;const s=Math.min(m.width,m.height);c.getContext("2d").drawImage(m,(m.width-s)/2,(m.height-s)/2,s,s,0,0,64,64);photo=c.toDataURL("image/jpeg",.8);URL.revokeObjectURL(m.src);$("ph").textContent="Photo ajoutée ✓"};m.src=URL.createObjectURL(f)};
+async function tick(){const {data}=await db.from("bt_games").select("round,open").eq("code",code);const g=data&&data[0];if(!g)return;
+  if(g.round!==round){round=g.round;$("artist").value=$("title").value="";msg("")}
+  if(g.open!==open||g.round){open=g.open;$("send").disabled=!open;$("head").textContent=open?"Son "+round+" : à toi !":"Son "+round+" terminé, regarde le stream"}}
+$("go").onclick=async()=>{const c=$("g").value.trim().toUpperCase(),pseudo=$("pseudo").value.trim();if(!c||!pseudo)return msg("Écris le code et ton pseudo");
+  uid=await login();const r=await db.from("bt_games").select("code").eq("code",c);if(!r.data||!r.data.length)return msg("Code introuvable");
+  const p={code:c,user_id:uid,pseudo};if(photo)p.avatar=photo;
+  const {error}=await db.from("bt_players").upsert(p);if(error)return msg("Erreur : "+error.message);
+  code=c;localStorage.setItem("bt_pseudo",pseudo);$("join").hidden=true;$("game").hidden=false;msg("Tu es dans la partie ✓");tick();setInterval(tick,1000)};
+$("form").onsubmit=async e=>{e.preventDefault();if(!open)return;
+  const {error}=await db.from("bt_answers").upsert({code,round,user_id:uid,artist:$("artist").value,title:$("title").value});
+  msg(error?"Trop tard ou erreur, réessaie":"Réponse envoyée ✓")};
+</script>
+</body>
+</html>
